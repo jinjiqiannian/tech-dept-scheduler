@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+*.log
+.superpowers/
+
+# 含成员明文初始密码，禁止入库
+技术部账号导入名单.xlsx
+
+# Playwright 运行期截图与临时产物
+.screenshots/
