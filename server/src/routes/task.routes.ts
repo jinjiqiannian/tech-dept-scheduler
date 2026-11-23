@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AppDatabase } from "../db/connection";
 import { requireAuth, requireLeader } from "../middleware/auth";
-import { copyTask, createTask, getTaskDetail, listTasks, taskInputSchema, updateTask } from "../services/task.service";
+import { archiveTask, copyTask, createTask, deleteTask, getTaskDetail, listTasks, restoreTask, taskInputSchema, updateTask } from "../services/task.service";
 import { httpError } from "../middleware/error";
 
 const idSchema = z.coerce.number().int().positive();
@@ -45,6 +45,24 @@ export function taskRoutes(db: AppDatabase): Router {
   router.post("/:id/copy", requireLeader, (req, res) => {
     const taskId = copyTask(db, idSchema.parse(req.params.id), req.user!.id, copySchema.parse(req.body));
     res.status(201).json(getTaskDetail(db, taskId, req.user!));
+  });
+
+  router.post("/:id/archive", requireLeader, (req, res) => {
+    const taskId = idSchema.parse(req.params.id);
+    archiveTask(db, taskId, req.user!.id);
+    res.json(getTaskDetail(db, taskId, req.user!));
+  });
+
+  router.post("/:id/restore", requireLeader, (req, res) => {
+    const taskId = idSchema.parse(req.params.id);
+    restoreTask(db, taskId);
+    res.json(getTaskDetail(db, taskId, req.user!));
+  });
+
+  // 彻底删除：记录、人员安排、成果、附件文件全部清掉，不可恢复
+  router.delete("/:id", requireLeader, (req, res) => {
+    deleteTask(db, idSchema.parse(req.params.id));
+    res.status(204).end();
   });
 
   router.get("/:id/adjustments", requireLeader, (req, res) => {

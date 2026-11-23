@@ -16,6 +16,10 @@ const createSchema = z.object({
 
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
+const resetPasswordSchema = z.object({
+  password: z.string().min(8, "新密码至少 8 位").max(128, "密码不能超过 128 位")
+});
+
 export function memberRoutes(db: AppDatabase): Router {
   const router = Router();
   router.use(requireAuth(db), requireLeader);
@@ -70,8 +74,24 @@ export function memberRoutes(db: AppDatabase): Router {
     }
   });
 
-  router.patch("/:id/status", (req, res) => {
+  // 部长重置他人密码：不校验原密码（这正是忘记密码的场景），因此禁止对自己使用，
+  // 自己的密码必须走 /api/auth/change-password 校验原密码。
+  router.post("/:id/reset-password", (req, res) => {
     const id = z.coerce.number().int().positive().parse(req.params.id);
+    const { password } = resetPasswordSchema.parse(req.body);
+    const account = db.prepare("SELECT id, name FROM users WHERE id = ?").get(id) as { id: number; name: string } | undefined;
+    if (!account) throw httpError(404, "NOT_FOUND", "账号不存在");
+    if (id === req.user!.id) throw httpError(409, "RESET_SELF", "请使用「修改密码」功能修改自己的密码");
+    const now = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare("UPDATE users SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?")
+        .run(hashPassword(password), now, id);
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
+    })();
+    res.json({ message: `已重置 ${account.name} 的密码，该账号原有的登录状态已失效` });
+  });
+
+  router.patch("/:id/status", (req, res) => {    const id = z.coerce.number().int().positive().parse(req.params.id);
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
     const account = db.prepare("SELECT id, role, is_active FROM users WHERE id = ?").get(id) as { id: number; role: "leader" | "member"; is_active: number } | undefined;
     if (!account) throw httpError(404, "NOT_FOUND", "账号不存在");

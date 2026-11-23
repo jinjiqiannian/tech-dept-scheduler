@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { activityApi, calendarApi, memberApi, taskApi } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { ActivityForm } from "../components/ActivityForm";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { EmptyState, ErrorMessage, LoadingState, SuccessMessage } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { TaskForm } from "../components/TaskForm";
@@ -32,6 +33,7 @@ export function CalendarPage() {
   const [success, setSuccess] = useState("");
   const [activityEditor, setActivityEditor] = useState<CalendarItem | null | undefined>(undefined);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingActivity, setPendingActivity] = useState<CalendarItem | null>(null);
   const [taskForm, setTaskForm] = useState<TaskFormState | null>(null);
   const [formMembers, setFormMembers] = useState<Member[]>([]);
   const [formSources, setFormSources] = useState<Task[]>([]);
@@ -92,7 +94,13 @@ export function CalendarPage() {
   };
 
   const removeActivity = async (activity: CalendarItem) => {
-    if (deletingId !== null || !window.confirm(`确定删除活动“${activity.title}”吗？`)) return;
+    if (deletingId !== null) return;
+    setPendingActivity(activity);
+  };
+
+  const confirmRemoveActivity = async () => {
+    const activity = pendingActivity;
+    if (!activity || deletingId !== null) return;
     setDeletingId(activity.id);
     setError("");
     try {
@@ -103,6 +111,7 @@ export function CalendarPage() {
       setError(reason instanceof Error ? reason.message : "活动删除失败");
     } finally {
       setDeletingId(null);
+      setPendingActivity(null);
     }
   };
 
@@ -136,6 +145,15 @@ export function CalendarPage() {
       </div>
       {activityEditor !== undefined && <ActivityForm activity={activityEditor} defaultDate={selectedDate} onClose={() => setActivityEditor(undefined)} onSaved={(message) => { setActivityEditor(undefined); setSuccess(message); void load(); }} />}
       {taskForm && <TaskForm task={taskForm.task} members={formMembers} defaultDate={taskForm.defaultDate} sourceTasks={formSources} onClose={() => setTaskForm(null)} onSaved={(message) => { setTaskForm(null); setSuccess(message); void load(); }} />}
+      {pendingActivity && <ConfirmModal
+        eyebrow="DELETE ACTIVITY"
+        title={`删除活动「${pendingActivity.title}」？`}
+        description={<p>删除后这条部门活动会从日历上消失，无法恢复。关联的任务不受影响。</p>}
+        confirmLabel="删除"
+        busy={deletingId === pendingActivity.id}
+        onConfirm={() => void confirmRemoveActivity()}
+        onClose={() => setPendingActivity(null)}
+      />}
     </div>
   );
 }

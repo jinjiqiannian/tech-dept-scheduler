@@ -37,7 +37,7 @@ export function statisticsRoutes(db: AppDatabase): Router {
         SUM(CASE WHEN t.id IS NOT NULL AND a.status != 'completed' AND t.end_at < ? THEN 1 ELSE 0 END) AS completionOverdue
       FROM users u
       LEFT JOIN assignments a ON a.member_id = u.id AND a.is_active = 1
-      LEFT JOIN tasks t ON t.id = a.task_id AND t.start_at >= ? AND t.start_at < ?
+      LEFT JOIN tasks t ON t.id = a.task_id AND t.archived_at IS NULL AND t.start_at >= ? AND t.start_at < ?
       WHERE u.role = 'member'
       GROUP BY u.id ORDER BY u.is_active DESC, u.name
     `).all(now, now, range.from, range.to);

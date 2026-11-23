@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { assignmentApi, downloadAttachment } from "../api/client";
 import type { Assignment, Deliverable } from "../types";
 import { formatBytes } from "../utils/date";
+import { ConfirmModal } from "./ConfirmModal";
 import { ErrorMessage, LoadingState, SuccessMessage } from "./Feedback";
 import { Icon } from "./Icon";
 
@@ -14,6 +15,7 @@ export function DeliverablePanel({ assignment, editable }: { assignment: Assignm
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; filename: string } | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -91,7 +93,13 @@ export function DeliverablePanel({ assignment, editable }: { assignment: Assignm
   };
 
   const remove = async (id: number, filename: string) => {
-    if (deletingId !== null || !window.confirm(`确定删除附件“${filename}”吗？`)) return;
+    if (deletingId !== null) return;
+    setPendingDelete({ id, filename });
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || deletingId !== null) return;
+    const { id } = pendingDelete;
     setDeletingId(id);
     setError("");
     setSuccess("");
@@ -103,6 +111,7 @@ export function DeliverablePanel({ assignment, editable }: { assignment: Assignm
       setError(reason instanceof Error ? reason.message : "附件删除失败");
     } finally {
       setDeletingId(null);
+      setPendingDelete(null);
     }
   };
 
@@ -122,6 +131,15 @@ export function DeliverablePanel({ assignment, editable }: { assignment: Assignm
           {editable && <div className="upload-control"><label className="file-picker"><Icon name="plus" /><span>{files.length ? `已选择 ${files.length} 个文件` : "选择附件"}</span><input ref={fileInput} type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.zip" onChange={(event) => { setFiles(Array.from(event.target.files || [])); setError(""); setSuccess(""); }} /></label><button className="button button-primary button-small" type="button" onClick={() => void upload()} disabled={!files.length || uploading}>{uploading ? "正在上传…" : "上传附件"}</button><p>支持图片、PDF、Office 文档和 ZIP；单次最多 5 个，每个不超过 10MB。</p></div>}
         </div>
       </>}
+      {pendingDelete && <ConfirmModal
+        eyebrow="DELETE FILE"
+        title={`删除附件「${pendingDelete.filename}」？`}
+        description={<p>删除后文件会从服务器移除，无法恢复；成果说明不受影响。</p>}
+        confirmLabel="删除"
+        busy={deletingId === pendingDelete.id}
+        onConfirm={() => void confirmDelete()}
+        onClose={() => setPendingDelete(null)}
+      />}
     </section>
   );
 }

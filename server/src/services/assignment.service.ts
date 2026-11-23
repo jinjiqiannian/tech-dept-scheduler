@@ -10,10 +10,13 @@ export const rescheduleSchema = z.object({
 }).refine((input) => input.startAt < input.endAt, { path: ["endAt"], message: "结束时间必须晚于开始时间" });
 
 function ownedAssignment(db: AppDatabase, assignmentId: number, memberId: number) {
-  const assignment = db.prepare("SELECT * FROM assignments WHERE id = ? AND member_id = ? AND is_active = 1").get(assignmentId, memberId) as {
-    id: number; status: string; version: number;
+  const assignment = db.prepare(`SELECT a.*, t.archived_at AS taskArchivedAt
+    FROM assignments a JOIN tasks t ON t.id = a.task_id
+    WHERE a.id = ? AND a.member_id = ? AND a.is_active = 1`).get(assignmentId, memberId) as {
+    id: number; status: string; version: number; taskArchivedAt: string | null;
   } | undefined;
   if (!assignment) throw httpError(404, "NOT_FOUND", "人员安排不存在");
+  if (assignment.taskArchivedAt) throw httpError(409, "TASK_ARCHIVED", "任务已归档，无需继续操作");
   return assignment;
 }
 

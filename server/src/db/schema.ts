@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   location TEXT NOT NULL,
   claim_deadline TEXT NOT NULL,
   required_count INTEGER NOT NULL CHECK (required_count > 0),
+  archived_at TEXT,
   created_by INTEGER NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

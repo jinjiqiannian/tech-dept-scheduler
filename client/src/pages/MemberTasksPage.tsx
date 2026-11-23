@@ -35,11 +35,14 @@ export function MemberTasksPage() {
 
   const visibleTasks = useMemo(() => tasks.filter((task) => {
     if (filter === "all") return true;
+    // 已归档任务只出现在「全部」里，不算待领取也不算已领取
+    if (task.archivedAt) return false;
     if (filter === "pending") return task.myAssignment?.status === "pending";
     return task.myAssignment && !["pending", "adjustment_requested"].includes(task.myAssignment.status);
   }).sort((a, b) => {
+    const archiveDifference = Number(Boolean(a.archivedAt)) - Number(Boolean(b.archivedAt));
     const statusDifference = statusOrder[a.myAssignment?.status || "pending"] - statusOrder[b.myAssignment?.status || "pending"];
-    return statusDifference || new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
+    return archiveDifference || statusDifference || new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
   }), [tasks, filter]);
 
   const accept = async (task: Task) => {
@@ -65,7 +68,8 @@ export function MemberTasksPage() {
     void load();
   };
 
-  const pendingCount = tasks.filter((task) => task.myAssignment?.status === "pending").length;
+  const pendingCount = tasks.filter((task) => !task.archivedAt && task.myAssignment?.status === "pending").length;
+  const claimedCount = tasks.filter((task) => !task.archivedAt && task.myAssignment && !["pending", "adjustment_requested"].includes(task.myAssignment.status)).length;
 
   return (
     <div className="page enter-animation">
@@ -76,7 +80,7 @@ export function MemberTasksPage() {
       <div className="filter-tabs" role="tablist" aria-label="任务筛选">
         <button type="button" role="tab" aria-selected={filter === "all"} className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>全部 <span>{tasks.length}</span></button>
         <button type="button" role="tab" aria-selected={filter === "pending"} className={filter === "pending" ? "active" : ""} onClick={() => setFilter("pending")}>待领取 <span>{pendingCount}</span></button>
-        <button type="button" role="tab" aria-selected={filter === "accepted"} className={filter === "accepted" ? "active" : ""} onClick={() => setFilter("accepted")}>已领取 <span>{tasks.length - tasks.filter((task) => ["pending", "adjustment_requested"].includes(task.myAssignment?.status || "pending")).length}</span></button>
+        <button type="button" role="tab" aria-selected={filter === "accepted"} className={filter === "accepted" ? "active" : ""} onClick={() => setFilter("accepted")}>已领取 <span>{claimedCount}</span></button>
       </div>
       <ErrorMessage message={error} onRetry={() => void load()} />
       <SuccessMessage message={success} />

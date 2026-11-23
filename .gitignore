@@ -11,3 +11,6 @@ data/
 
 # Playwright 运行期截图与临时产物
 .screenshots/
+
+# WorkBuddy 项目记忆，属于本地工作数据
+.workbuddy-ai/

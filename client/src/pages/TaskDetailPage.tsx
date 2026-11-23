@@ -74,7 +74,7 @@ export function TaskDetailPage() {
 
   const mine = task.myAssignment;
   const partners = mine ? task.assignments.filter((item) => item.id !== mine.id) : [];
-  const canEditDeliverable = user?.role === "member" && mine && ["accepted", "in_progress", "completed"].includes(mine.status);
+  const canEditDeliverable = user?.role === "member" && mine && !task.archivedAt && ["accepted", "in_progress", "completed"].includes(mine.status);
 
   return (
     <div className="page detail-page enter-animation">
@@ -84,7 +84,7 @@ export function TaskDetailPage() {
       <article className="dispatch-detail paper-panel">
         <header className="dispatch-detail-header">
           <div className="detail-number"><span>WEEKEND DISPATCH</span><strong>NO. {String(task.id).padStart(3, "0")}</strong></div>
-          <div className="detail-status">{mine ? <StatusBadge assignment={mine} /> : <span className={`overall-status${task.isCompleted ? " completed" : ""}`}>{task.isCompleted ? "全员已完成" : "任务执行中"}</span>}{mine?.claimOverdue && <OverdueBadge type="claim" />}{mine?.completionOverdue && <OverdueBadge type="completion" />}</div>
+          <div className="detail-status">{task.archivedAt ? <span className="status-badge status-archived">已归档</span> : mine ? <StatusBadge assignment={mine} /> : <span className={`overall-status${task.isCompleted ? " completed" : ""}`}>{task.isCompleted ? "全员已完成" : "任务执行中"}</span>}{!task.archivedAt && mine?.claimOverdue && <OverdueBadge type="claim" />}{!task.archivedAt && mine?.completionOverdue && <OverdueBadge type="completion" />}</div>
         </header>
         <div className="detail-title"><p className="eyebrow">任务名称 / TASK</p><h1>{task.title}</h1><p>由 {task.creatorName} 发布</p></div>
         <div className="detail-time-grid">
@@ -99,7 +99,9 @@ export function TaskDetailPage() {
         </div>
         <section className="requirement-section"><h2>工作内容与要求</h2><p>{task.description}</p></section>
 
-        {user?.role === "member" && mine && <section className="progress-section">
+        {task.archivedAt && <p className="archived-note"><Icon name="file" />该任务已归档，不需要再执行；记录与成果都已保留，如需继续请联系部长恢复。</p>}
+
+        {user?.role === "member" && mine && !task.archivedAt && <section className="progress-section">
           <div className="section-title-row"><div><p className="eyebrow">MY PROGRESS</p><h2>我的执行进度</h2></div></div>
           <div className="progress-track">
             {(["accepted", "in_progress", "completed"] as const).map((status, index) => {
@@ -118,7 +120,7 @@ export function TaskDetailPage() {
       {user?.role === "leader" ? <section className="leader-output-section">
         <div className="section-title-row"><div><p className="eyebrow">MEMBER STATUS & OUTPUT</p><h2>人员进度与成果</h2></div><span className="section-note">{task.assignments.length} 位参与人</span></div>
         <div className="member-output-list">{task.assignments.map((assignment) => <article className="paper-panel member-output" key={assignment.id}><header><div className="request-person"><span className="avatar">{assignment.memberName.slice(0, 1)}</span><div><strong>{assignment.memberName}</strong><span>安排版本 v{assignment.version}</span></div></div><div className="badge-row"><StatusBadge assignment={assignment} />{assignment.claimOverdue && <OverdueBadge type="claim" />}{assignment.completionOverdue && <OverdueBadge type="completion" />}</div></header><DeliverablePanel assignment={assignment} editable={false} /></article>)}</div>
-      </section> : mine && (canEditDeliverable ? <div className="paper-panel detail-deliverable"><DeliverablePanel assignment={mine} editable /> </div> : <p className="form-note standalone-note">确认领取后，即可在此提交成果说明和附件。</p>)}
+      </section> : mine && !task.archivedAt && (canEditDeliverable ? <div className="paper-panel detail-deliverable"><DeliverablePanel assignment={mine} editable /> </div> : <p className="form-note standalone-note">确认领取后，即可在此提交成果说明和附件。</p>)}
 
       {adjusting && <RequestAdjustmentModal task={task} onClose={() => setAdjusting(false)} onRequested={(message) => { setAdjusting(false); setSuccess(message); void load(); }} />}
     </div>

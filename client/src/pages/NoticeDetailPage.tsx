@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { noticeApi } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { EmptyState, ErrorMessage, LoadingState, SuccessMessage } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { NoticeForm } from "../components/NoticeForm";
@@ -18,6 +19,7 @@ export function NoticeDetailPage() {
   const [success, setSuccess] = useState("");
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -36,7 +38,12 @@ export function NoticeDetailPage() {
   useEffect(() => { void load(); }, [load]);
 
   const remove = async () => {
-    if (!notice || deleting || !window.confirm("确定删除这条通知吗？删除后无法恢复。")) return;
+    if (!notice || deleting) return;
+    setConfirmingDelete(true);
+  };
+
+  const confirmRemove = async () => {
+    if (!notice || deleting) return;
     setDeleting(true);
     setError("");
     try {
@@ -45,6 +52,7 @@ export function NoticeDetailPage() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "通知删除失败");
       setDeleting(false);
+      setConfirmingDelete(false);
     }
   };
 
@@ -58,6 +66,15 @@ export function NoticeDetailPage() {
       <SuccessMessage message={success} />
       <article className="notice-detail paper-panel"><div className="notice-detail-label"><span>部门通知</span><strong>NOTICE / {String(notice.id).padStart(3, "0")}</strong></div><p className="notice-date">{formatFullDateTime(notice.createdAt)}</p><h1>{notice.title}</h1><div className="notice-author"><span className="avatar small">{notice.creatorName.slice(0, 1)}</span><span>发布人：{notice.creatorName}</span>{notice.updatedAt !== notice.createdAt && <span>· 已编辑</span>}</div><div className="notice-body">{notice.body}</div><footer>技术部 · 周末工作台</footer></article>
       {editing && <NoticeForm notice={notice} onClose={() => setEditing(false)} onSaved={(message) => { setEditing(false); setSuccess(message); void load(); }} />}
+      {confirmingDelete && <ConfirmModal
+        eyebrow="DELETE NOTICE"
+        title="删除这条通知？"
+        description={<p>删除后通知会从列表消失，无法恢复。</p>}
+        confirmLabel="删除"
+        busy={deleting}
+        onConfirm={() => void confirmRemove()}
+        onClose={() => setConfirmingDelete(false)}
+      />}
     </div>
   );
 }

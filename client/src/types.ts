@@ -31,6 +31,8 @@ export interface Task {
   location: string;
   claimDeadline: string;
   requiredCount: number;
+  /** 归档时间；null 表示任务还在看板上 */
+  archivedAt: string | null;
   createdBy: number;
   creatorName: string;
   createdAt: string;

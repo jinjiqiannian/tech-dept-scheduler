@@ -60,7 +60,7 @@ export function calendarRoutes(db: AppDatabase): Router {
     const memberCondition = req.user!.role === "member" ? "AND EXISTS (SELECT 1 FROM assignments mine WHERE mine.task_id = t.id AND mine.member_id = ? AND mine.is_active = 1)" : "";
     const params = req.user!.role === "member" ? [from, to, req.user!.id] : [from, to];
     const tasks = db.prepare(`SELECT t.id, t.title, t.start_at AS startAt, t.end_at AS endAt, t.location
-      FROM tasks t WHERE t.end_at >= ? AND t.start_at < ? ${memberCondition} ORDER BY t.start_at`).all(...params);
+      FROM tasks t WHERE t.archived_at IS NULL AND t.end_at >= ? AND t.start_at < ? ${memberCondition} ORDER BY t.start_at`).all(...params);
     const activities = db.prepare("SELECT id, title, start_at AS startAt, end_at AS endAt, location FROM activities WHERE end_at >= ? AND start_at < ? ORDER BY start_at").all(from, to);
     res.json({ tasks, activities, range: { from, to } });
   });

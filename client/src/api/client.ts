@@ -104,7 +104,9 @@ export const memberApi = {
     return request<{ createdCount: number }>("/api/members/import", { method: "POST", body });
   },
   setStatus: (id: number, isActive: boolean) =>
-    request<{ message: string }>(`/api/members/${id}/status`, { method: "PATCH", body: { isActive } })
+    request<{ message: string }>(`/api/members/${id}/status`, { method: "PATCH", body: { isActive } }),
+  resetPassword: (id: number, password: string) =>
+    request<{ message: string }>(`/api/members/${id}/reset-password`, { method: "POST", body: { password } })
 };
 
 export const taskApi = {
@@ -114,7 +116,11 @@ export const taskApi = {
   create: (input: TaskInput) => request<{ task: Task }>("/api/tasks", { method: "POST", body: input }),
   update: (id: number, input: TaskInput) => request<{ task: Task }>(`/api/tasks/${id}`, { method: "PUT", body: input }),
   copy: (id: number, dates: { startAt: string; endAt: string; claimDeadline: string }) =>
-    request<{ task: Task }>(`/api/tasks/${id}/copy`, { method: "POST", body: dates })
+    request<{ task: Task }>(`/api/tasks/${id}/copy`, { method: "POST", body: dates }),
+  archive: (id: number) => request<{ task: Task }>(`/api/tasks/${id}/archive`, { method: "POST" }),
+  restore: (id: number) => request<{ task: Task }>(`/api/tasks/${id}/restore`, { method: "POST" }),
+  /** 彻底删除：任务、人员安排、成果与附件文件全部清除，不可恢复 */
+  remove: (id: number) => request<void>(`/api/tasks/${id}`, { method: "DELETE" })
 };
 
 export const assignmentApi = {

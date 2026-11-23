@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, memberApi } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { EmptyState, ErrorMessage, LoadingState, SuccessMessage } from "../components/Feedback";
 import { Icon } from "../components/Icon";
+import { ResetPasswordModal } from "../components/ResetPasswordModal";
 import type { ImportIssue, Member, Role } from "../types";
 
-function AccountGroup({ title, accounts, busyId, currentUserId, onToggle }: {
+function AccountGroup({ title, accounts, busyId, currentUserId, onToggle, onReset }: {
   title: string;
   accounts: Member[];
   busyId: number | null;
   currentUserId?: number;
   onToggle: (member: Member) => void;
+  onReset: (member: Member) => void;
 }) {
   return <section className="account-group">
     <div className="section-title-row"><h3>{title}</h3><span className="section-note">{accounts.length} 人</span></div>
@@ -21,7 +24,10 @@ function AccountGroup({ title, accounts, busyId, currentUserId, onToggle }: {
         <div className="member-info"><strong>{member.name}</strong><span>@{member.username}</span></div>
         <span className={`account-role ${member.role}`}>{member.role === "leader" ? "部长" : "部员"}</span>
         <span className={`account-status${member.is_active ? " active" : ""}`}>{member.is_active ? "启用中" : "已停用"}</span>
-        <button type="button" className={`button button-small ${member.is_active ? "button-quiet" : "button-secondary"}`} disabled={busyId === member.id || (isSelf && Boolean(member.is_active))} onClick={() => onToggle(member)}>{busyId === member.id ? "处理中…" : isSelf && member.is_active ? "当前账号" : member.is_active ? "停用" : "重新启用"}</button>
+        <div className="member-row-actions">
+          {!isSelf && <button type="button" className="button button-quiet button-small" disabled={busyId === member.id} onClick={() => onReset(member)}><Icon name="password" size={15} />重置密码</button>}
+          <button type="button" className={`button button-small ${member.is_active ? "button-quiet" : "button-secondary"}`} disabled={busyId === member.id || (isSelf && Boolean(member.is_active))} onClick={() => onToggle(member)}>{busyId === member.id ? "处理中…" : isSelf && member.is_active ? "当前账号" : member.is_active ? "停用" : "重新启用"}</button>
+        </div>
       </article>;
     })}</div>}
   </section>;
@@ -44,6 +50,8 @@ export function MembersPage() {
   const [importing, setImporting] = useState(false);
   const [fileError, setFileError] = useState("");
   const [importIssues, setImportIssues] = useState<ImportIssue[]>([]);
+  const [resetTarget, setResetTarget] = useState<Member | null>(null);
+  const [disableTarget, setDisableTarget] = useState<Member | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -84,7 +92,12 @@ export function MembersPage() {
 
   const toggleStatus = async (member: Member) => {
     if (busyId !== null) return;
-    if (member.is_active && !window.confirm(`确定停用 ${member.name} 的账号吗？其历史任务会保留。`)) return;
+    // 停用是"会让对方立刻掉线"的动作，先弹确认；启用直接执行
+    if (member.is_active) { setDisableTarget(member); return; }
+    await applyStatus(member);
+  };
+
+  const applyStatus = async (member: Member) => {
     setBusyId(member.id);
     setError("");
     setSuccess("");
@@ -96,6 +109,7 @@ export function MembersPage() {
       setError(reason instanceof Error ? reason.message : "状态更新失败，请重试");
     } finally {
       setBusyId(null);
+      setDisableTarget(null);
     }
   };
 
@@ -157,8 +171,21 @@ export function MembersPage() {
       </section>
       <section className="paper-panel member-directory">
         <div className="section-title-row"><div><p className="eyebrow">LEADERS & MEMBERS</p><h2>账号名册</h2></div><span className="section-note">共 {members.length} 人</span></div>
-        {loading ? <LoadingState /> : <div className="account-groups"><AccountGroup title="部长账号" accounts={leaders} busyId={busyId} currentUserId={user?.id} onToggle={(member) => void toggleStatus(member)} /><AccountGroup title="部员账号" accounts={ordinaryMembers} busyId={busyId} currentUserId={user?.id} onToggle={(member) => void toggleStatus(member)} /></div>}
+        {loading ? <LoadingState /> : <div className="account-groups"><AccountGroup title="部长账号" accounts={leaders} busyId={busyId} currentUserId={user?.id} onToggle={(member) => void toggleStatus(member)} onReset={setResetTarget} /><AccountGroup title="部员账号" accounts={ordinaryMembers} busyId={busyId} currentUserId={user?.id} onToggle={(member) => void toggleStatus(member)} onReset={setResetTarget} /></div>}
       </section>
     </div>
+    {resetTarget && <ResetPasswordModal member={resetTarget} onClose={() => setResetTarget(null)} onDone={(message) => { setResetTarget(null); setSuccess(message); void load(); }} />}
+    {disableTarget && <ConfirmModal
+      eyebrow="DISABLE ACCOUNT"
+      title={`停用 ${disableTarget.name} 的账号？`}
+      description={<>
+        <p>停用后该账号会立即退出登录，无法再登录系统。</p>
+        <p>历史任务、成果与统计都会保留；需要时可以随时重新启用。</p>
+      </>}
+      confirmLabel="停用"
+      busy={busyId === disableTarget.id}
+      onConfirm={() => void applyStatus(disableTarget)}
+      onClose={() => setDisableTarget(null)}
+    />}
   </div>;
 }
